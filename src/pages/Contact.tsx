@@ -7,8 +7,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import PageLayout from "../components/PageLayout";
-import { db } from "../lib/firebase";
-import { collection, addDoc } from "firebase/firestore";
+import {BotCheck} from "../components/BotCheck";
 
 export default function Contact() {
   const [formData, setFormData] = useState({
@@ -24,22 +23,18 @@ export default function Contact() {
   >("idle");
   const [errorMessage, setErrorMessage] = useState("");
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const token=String(new FormData(e.currentTarget).get("cf-turnstile-response")||"");
     setStatus("loading");
     setErrorMessage("");
 
     try {
-      if (!db) {
-        throw new Error(
-          "Form submission is unavailable until Firebase is configured.",
-        );
-      }
-
-      await addDoc(collection(db, "contact_requests"), {
-        ...formData,
-        timestamp: new Date(),
+      const response=await fetch('https://mesh-contact.thabheloduve.workers.dev',{
+        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...formData,token})
       });
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error||'Could not send your message. Please retry.');
 
       setStatus("success");
       setFormData({
@@ -239,6 +234,7 @@ export default function Contact() {
                 </div>
               )}
 
+              <BotCheck state={status}/>
               <button
                 type="submit"
                 disabled={status === "loading" || status === "success"}

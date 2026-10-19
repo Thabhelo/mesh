@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Building2, TrendingUp, TrendingDown, Users, DollarSign, Clock, Activity } from 'lucide-react';
+import { TrendingUp, TrendingDown, Users, DollarSign, Clock, Activity } from 'lucide-react';
 import DashboardLayout from '../../components/dashboard/DashboardLayout';
 
 function MetricCard({ label, value, change, icon: Icon }: { 

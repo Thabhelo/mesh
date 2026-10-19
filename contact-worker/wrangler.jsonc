@@ -1,0 +1,7 @@
+{
+ "name":"mesh-contact",
+ "main":"index.mjs",
+ "compatibility_date":"2026-10-18",
+ "workers_dev":true,
+ "ratelimits":[{"name":"FORM_LIMIT","namespace_id":"10182631","simple":{"limit":5,"period":60}}]
+}
