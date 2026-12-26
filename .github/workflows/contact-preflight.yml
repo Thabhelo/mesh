@@ -1,0 +1,56 @@
+name: Check production contact form preflight
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/contact-preflight.yml"
+      - "contact-worker/**"
+      - "src/pages/Contact.tsx"
+      - "src/components/BotCheck.tsx"
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      # The Worker is deployed separately from the Firebase site.
+      # OPTIONS never sends a message, runs a challenge or writes to Firestore.
+      - name: Verify the live Worker accepts only the Firebase site
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          const worker = 'https://mesh-contact.thabheloduve.workers.dev/';
+          const site = 'https://mesh-2025.web.app';
+          for (const origin of [site, 'https://meshofdata.org', 'https://www.meshofdata.org']) {
+            const response = await fetch(worker, {
+              method: 'OPTIONS',
+              headers: {
+                Origin: origin,
+                'Access-Control-Request-Method': 'POST',
+                'Access-Control-Request-Headers': 'content-type'
+              },
+              redirect: 'error',
+              signal: AbortSignal.timeout(15000)
+            });
+            console.log(origin, response.status);
+            const allowed = response.headers.get('access-control-allow-origin');
+            if (origin === site) {
+              assert.equal(response.status, 204);
+              assert.equal(allowed, site);
+              assert.match(response.headers.get('access-control-allow-methods') ?? '', /\bPOST\b/);
+              assert.match(response.headers.get('access-control-allow-headers') ?? '', /\bcontent-type\b/i);
+            } else {
+              assert.equal(response.status, 403);
+              assert.notEqual(allowed, '*');
+              assert.notEqual(allowed, origin);
+            }
+          }
+          NODE
