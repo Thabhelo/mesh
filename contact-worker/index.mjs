@@ -1,4 +1,4 @@
-const hosts=new Set(['https://meshofdata.org','https://www.meshofdata.org']);
+const site=new URL('https://mesh-2025.web.app');
 let cachedAccessToken;
 const encode=value=>btoa(typeof value==='string'?value:String.fromCharCode(...new Uint8Array(value))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
 async function accessToken(raw){
@@ -14,9 +14,9 @@ async function accessToken(raw){
 }
 export default {async fetch(request,env){
  const origin=request.headers.get('Origin');
- const cors={'Access-Control-Allow-Origin':hosts.has(origin)?origin:'https://meshofdata.org','Vary':'Origin','Cache-Control':'no-store'};
+ const cors={'Access-Control-Allow-Origin':site.origin,'Vary':'Origin','Cache-Control':'no-store'};
  const json=(data,status=200)=>Response.json(data,{status,headers:cors});
- if(!hosts.has(origin))return json({error:'Please use the Mesh website.'},403);
+ if(origin!==site.origin)return json({error:'Please use the Mesh website.'},403);
  if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{...cors,'Access-Control-Allow-Methods':'POST','Access-Control-Allow-Headers':'Content-Type'}});
  if(request.method!=='POST')return json({error:'Use the contact form.'},405);
  if(!env.TURNSTILE_SECRET_KEY||!env.FIREBASE_SERVICE_ACCOUNT)return json({error:'The form is temporarily unavailable. Please retry shortly.'},503);
@@ -36,7 +36,7 @@ export default {async fetch(request,env){
   const checked=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({secret:env.TURNSTILE_SECRET_KEY,response:body.token,remoteip:ip}),signal:AbortSignal.timeout(8000)});
   if(!checked.ok)return json({error:'The security check is temporarily unavailable.'},503);
   const result=await checked.json();
-  if(result.success!==true||result.action!=='public_form'||!['meshofdata.org','www.meshofdata.org'].includes(result.hostname))return json({error:'The security check expired or failed. Please retry.'},400);
+  if(result.success!==true||result.action!=='public_form'||result.hostname!==site.hostname)return json({error:'The security check expired or failed. Please retry.'},400);
   const id=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify({...data,email:data.email.toLowerCase(),day:Math.floor(Date.now()/86400000)}))))).map(x=>x.toString(16).padStart(2,'0')).join('');
   const token=await accessToken(env.FIREBASE_SERVICE_ACCOUNT);
   const fields=Object.fromEntries(Object.entries(data).map(([key,value])=>[key,{stringValue:value}]));fields.timestamp={timestampValue:new Date().toISOString()};
